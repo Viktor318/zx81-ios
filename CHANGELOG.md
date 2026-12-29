@@ -6,6 +6,7 @@
   program nem töltődött be.
 - Hang: a ZON X-81 hangkártyára írt programok szólnak.
 - Az újraindítás a hangot is elhallgattatja.
+- A billentyűk betűi és számai olyanok, mint a valódi gépen.
 
 ## 0.1 (2026-12-29)
 

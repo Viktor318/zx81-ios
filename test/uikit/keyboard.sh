@@ -16,6 +16,7 @@ python3 "$HERE/widths.py" > widths.swift
 "$SWIFTC" -parse-as-library -emit-module -emit-library -static -module-name SwiftUI -I. "$HERE/SwiftUI.swift"
 "$SWIFTC" -I. -L. -import-objc-header "$ROOT/engine/zx81_ios.h" -o keyboard \
   "$HERE/main.swift" "$ROOT/App/KeyboardView.swift" "$ROOT/App/ZX81Key.swift" \
+  "$ROOT/App/ZX81Letters.swift" \
   -lUIKit -lSwiftUI $(ls "$OUT"/objects/*.o | grep -v /test.o) -lstdc++
 ./keyboard "$OUT"
 for file in portrait landscape small; do

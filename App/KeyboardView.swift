@@ -107,7 +107,6 @@ final class KeyboardUIView: UIView {
   // MARK: Texts
 
   private enum Face: String {
-    case letters = "HelveticaNeue-CondensedBold"
     case light = "HelveticaNeue-Light"
     case regular = "HelveticaNeue"
     case medium = "HelveticaNeue-Medium"
@@ -123,17 +122,16 @@ final class KeyboardUIView: UIView {
   }
 
   /* x: the left edge, the middle or the right edge, as align says; y: the
-     base line; narrow: how much narrower than the font; room: narrower still
-     if it is wider than this */
+     base line; room: made narrower if it is wider than this */
   private func write(_ text: String, _ x: CGFloat, _ y: CGFloat,
                      _ font: UIFont, _ color: UIColor,
-                     align: NSTextAlignment = .center, narrow: CGFloat = 1,
+                     align: NSTextAlignment = .center,
                      room: CGFloat? = nil) {
     guard !text.isEmpty,
           let context = UIGraphicsGetCurrentContext() else { return }
     let whole = width(of: text, font)
-    var part = narrow
-    if let room = room, whole * part > room { part = room / whole }
+    var part: CGFloat = 1
+    if let room = room, whole > room { part = room / whole }
     let left = align == .left ? 0 : align == .right ? 1 : CGFloat(0.5)
     context.saveGState()
     context.translateBy(x: x - whole * part * left, y: y - font.ascender)
@@ -141,6 +139,22 @@ final class KeyboardUIView: UIView {
     (text as NSString).draw(at: .zero, withAttributes: [
       .font: font, .foregroundColor: color])
     context.restoreGState()
+  }
+
+  /* The letter of the key. x: the middle, y: the base line; height: of the
+     capitals; key: the color of the key. The letters of the machine are a
+     little thinner than the outlines, so their edge is painted over. */
+  private func drawLetters(_ text: String, _ x: CGFloat, _ y: CGFloat,
+                           _ height: CGFloat, _ color: UIColor,
+                           on key: UIColor) {
+    let thinner = height * scale * 0.019
+    let path = ZX81Letters.path(text, middle: x, base: y + thinner / 2,
+                                height: height * scale + thinner)
+    color.setFill()
+    path.fill()
+    path.lineWidth = thinner
+    key.setStroke()
+    path.stroke()
   }
 
   /* That of the system, thin and as high as the capitals beside it */
@@ -169,16 +183,11 @@ final class KeyboardUIView: UIView {
   override func draw(_ rect: CGRect) {
     let down = Set(touched.values)
     let labels = font(.regular, 15.6)
-    /* As narrow as on the machine: the widest letter decides it for all */
-    let letters = font(.letters, 44)
-    let widest = width(of: "W", letters)
-    let narrow = places.first.map {
-      min(1, $0.body.width * 0.39 / widest)
-    } ?? 1
 
     for (index, place) in places.enumerated() {
       let key = place.key, body = place.body
-      (down.contains(index) ? faceDown : face).setFill()
+      let color = down.contains(index) ? faceDown : face
+      color.setFill()
       UIBezierPath(roundedRect: body, cornerRadius: 7 * scale).fill()
 
       let left = body.minX + 6 * scale
@@ -191,8 +200,9 @@ final class KeyboardUIView: UIView {
       let middle = body.midX, top = body.minY
       switch key.code {
       case ZX81Key.shift:
-        write(key.main, middle, top + 46 * scale, font(.medium, 30), red,
-              room: body.width * 0.8)
+        /* Lower where the keys are narrow */
+        drawLetters(key.main, middle, top + 48 * scale,
+                    min(24.3, body.width / scale * 0.262), red, on: color)
         continue
       case ZX81Key.newLine:
         let thin = font(.light, 20.5)
@@ -204,9 +214,9 @@ final class KeyboardUIView: UIView {
         if key.main == "." {
           bar(body.minX + body.width * 0.31, top + 46 * scale, 6, 6, ink)
         } else {
-          let x = body.minX + body.width * 0.265
-          write(key.main, x, body.maxY - 9 * scale, letters, ink,
-                narrow: narrow)
+          let x = body.minX + body.width * 0.262
+          drawLetters(key.main, x, body.maxY - 9 * scale, 33.3, ink,
+                      on: color)
           if key.main == "0" {
             line([(x - 6.5 * scale, body.maxY - 7 * scale),
                   (x + 6.5 * scale, body.maxY - 43 * scale)], ink, 2.2)

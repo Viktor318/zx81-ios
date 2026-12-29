@@ -58,6 +58,10 @@ public final class UIBezierPath {
   }
   public func move(to p: CGPoint) { path += "M\(p.x) \(p.y)" }
   public func addLine(to p: CGPoint) { path += "L\(p.x) \(p.y)" }
+  public func addCurve(to p: CGPoint, controlPoint1 a: CGPoint,
+                       controlPoint2 b: CGPoint) {
+    path += "C\(a.x) \(a.y) \(b.x) \(b.y) \(p.x) \(p.y)"
+  }
   public func close() { path += "Z" }
   public func fill() {
     CGContext.current.add("<path d=\"\(path)\" fill=\"\(UIColor.fill)\"/>")
@@ -84,8 +88,6 @@ public final class UIFont {
   }
   var css: String {
     switch name {
-    case "HelveticaNeue-CondensedBold":
-      return "font-family=\"TeX Gyre Heros Cn\" font-weight=\"bold\""
     case "HelveticaNeue-Medium":
       return "font-family=\"TeX Gyre Heros\" stroke-width=\"\(pointSize * 0.02)\""
     default: return "font-family=\"TeX Gyre Heros\""

@@ -52,4 +52,6 @@ billentyűzet valódi Swift-kódját rajzolja ki és gépel rajta.
 ## Licenc
 
 GNU General Public License, 3-as vagy újabb változat (`COPYING`). A ZX81
-ROM-ja a tulajdonosa szerzői jogvédelme alatt áll.
+ROM-ja a tulajdonosa szerzői jogvédelme alatt áll. A billentyűk betűinek
+körvonala a TeX Gyre Heros Condensed Bold betűkészletből való (GUST e-foundry,
+GUST Font License).

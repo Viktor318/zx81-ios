@@ -3,8 +3,7 @@
 from fontTools.ttLib import TTFont
 FOLDER = '/usr/share/texmf/fonts/opentype/public/tex-gyre/'
 print('let fontWidths: [String: [Character: Int]] = [')
-for name, file in (('HelveticaNeue-CondensedBold', 'texgyreheroscn-bold'),
-                   ('HelveticaNeue-Light', 'texgyreheros-regular'),
+for name, file in (('HelveticaNeue-Light', 'texgyreheros-regular'),
                    ('HelveticaNeue', 'texgyreheros-regular'),
                    ('HelveticaNeue-Medium', 'texgyreheros-regular')):
     f = TTFont(FOLDER + file + '.otf')
