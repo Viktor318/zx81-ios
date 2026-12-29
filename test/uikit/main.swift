@@ -21,21 +21,21 @@ func frames(_ count: UInt32) {
 }
 
 let folder = CommandLine.arguments[1]
-picture(folder + "/portrait.svg", 1024, 421)
-picture(folder + "/landscape.svg", 1148, 421, [CGPoint(x: 80, y: 360)])
-picture(folder + "/small.svg", 744, 306)
+picture(folder + "/portrait.svg", 1024, 361)
+picture(folder + "/landscape.svg", 1194, 421, [CGPoint(x: 80, y: 360)])
+picture(folder + "/small.svg", 744, 262)
 
 /* 10 PRINT "HI", with fingers on the middles of the keys */
 _ = zx81_ios_start()
 frames(150)
-let view = KeyboardUIView(frame: CGRect(x: 0, y: 0, width: 1024, height: 421))
+let view = KeyboardUIView(frame: CGRect(x: 0, y: 0, width: 1024, height: 361))
 view.layoutSubviews()
 func middle(_ name: String) -> CGPoint {
   for (row, keys) in ZX81Key.rows.enumerated() {
     if let index = keys.firstIndex(where: { $0.main == name }) {
       return CGPoint(
-        x: (ZX81Key.starts[row] + Double(index) + 0.5) * 1024 / 10.75,
-        y: row == 0 ? 41 : 135 + Double(row - 1) * 112)
+        x: (ZX81Key.starts[row] + Double(index) + 0.5) * 1024 / ZX81Key.width,
+        y: (41 + Double(row) * 119.75) * 361 / 462)
     }
   }
   fatalError(name)

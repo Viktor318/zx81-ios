@@ -28,18 +28,15 @@ struct ContentView: View {
 
   var body: some View {
     GeometryReader { window in
-      let landscape = window.size.width > window.size.height
       let insets = window.safeAreaInsets
       /* In full screen up to the edges of the screen */
       let height = window.size.height +
         (fullScreen ? insets.top + insets.bottom : 0)
-      /* The whole size on the 12.9" iPad, both in portrait and in landscape;
-         higher in landscape, and the picture would have to be smaller */
-      let share: CGFloat = height > 900 ? 0.4355 : fullScreen ? 0.407 : 0.42
+      /* Higher in landscape, and the picture would have to be smaller */
+      let share: CGFloat = fullScreen ? 0.39 : height > 900 ? 0.4355 : 0.42
       let keyboardHeight = min(KeyboardView.height,
-                               window.size.width * KeyboardView.height / 1024,
+                               window.size.width / KeyboardView.aspect,
                                height * share)
-      let side = landscape ? max(44, window.size.width * 0.08) : 0
 
       ZStack(alignment: .topLeading) {
         VStack(spacing: 0) {
@@ -47,8 +44,12 @@ struct ContentView: View {
           picture(insets: insets)
           if showKeyboard {
             KeyboardView()
-              .frame(height: keyboardHeight)
-              .padding(.horizontal, side)
+              .frame(width: keyboardHeight * KeyboardView.aspect,
+                     height: keyboardHeight)
+              .frame(maxWidth: .infinity)
+              /* The home indicator is under the keys, not on them */
+              .padding(.bottom, fullScreen ? insets.bottom : 0)
+              .background(Color(uiColor: KeyboardUIView.ground))
           }
         }
         .ignoresSafeArea(edges: fullScreen ? .all : [])
@@ -61,7 +62,7 @@ struct ContentView: View {
     .preferredColorScheme(.dark)
     .statusBarHidden(fullScreen)
     .persistentSystemOverlays(.hidden)
-    /* The keyboard is at the edge: a swipe there isn't to leave at once */
+    /* The keys are near the edge: a swipe there isn't to leave at once */
     .defersSystemGestures(on: fullScreen ? .bottom : [])
     .sheet(isPresented: $about, onDismiss: { emulator.wait(false) }) {
       AboutView()

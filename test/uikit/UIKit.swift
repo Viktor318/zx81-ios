@@ -103,11 +103,15 @@ public enum NSTextAlignment { case left, center, right }
 extension NSAttributedString.Key {
   public static let font = NSAttributedString.Key("font")
   public static let foregroundColor = NSAttributedString.Key("color")
+  public static let kern = NSAttributedString.Key("kern")
 }
 extension NSString {
+  private func space(_ a: [NSAttributedString.Key: Any]) -> CGFloat {
+    (a[.kern] as? CGFloat ?? 0) * CGFloat(description.count)
+  }
   public func size(withAttributes a: [NSAttributedString.Key: Any]) -> CGSize {
     let font = a[.font] as! UIFont
-    return CGSize(width: font.width(description), height: font.pointSize * 1.2)
+    return CGSize(width: font.width(description) + space(a), height: font.pointSize * 1.2)
   }
   public func draw(at p: CGPoint,
                    withAttributes a: [NSAttributedString.Key: Any]) {
@@ -115,7 +119,7 @@ extension NSString {
     let text = description.replacingOccurrences(of: "&", with: "&amp;")
       .replacingOccurrences(of: "<", with: "&lt;")
     let stroke = font.name.hasSuffix("Medium") ? " stroke=\"\(color)\"" : ""
-    CGContext.current.add("<text x=\"\(p.x)\" y=\"\(p.y + font.ascender)\" font-size=\"\(font.pointSize)\" fill=\"\(color)\"\(stroke) \(font.css)>\(text)</text>")
+    CGContext.current.add("<text x=\"\(p.x)\" y=\"\(p.y + font.ascender)\" font-size=\"\(font.pointSize)\" letter-spacing=\"\(a[.kern] as? CGFloat ?? 0)\" fill=\"\(color)\"\(stroke) \(font.css)>\(text)</text>")
   }
 }
 

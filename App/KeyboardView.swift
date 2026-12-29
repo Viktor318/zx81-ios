@@ -22,8 +22,10 @@ import CoreText
 #endif
 
 struct KeyboardView: UIViewRepresentable {
-  /* The height that goes with a width of 1024 */
+  /* On the 13" iPad in landscape; it isn't higher anywhere */
   static let height: CGFloat = 421
+  /* The width divided by the height, as on the machine */
+  static let aspect: CGFloat = 2.837
 
   func makeUIView(context: Context) -> KeyboardUIView { KeyboardUIView() }
   func updateUIView(_ view: KeyboardUIView, context: Context) {}
@@ -45,12 +47,14 @@ final class KeyboardUIView: UIView {
   }
   private var places: [Place] = []
 
-  /* The sizes are for a keyboard of KeyboardView.height; on the smaller
-     iPads all of them are smaller */
+  /* The sizes are for a keyboard this high, with the proportions of the
+     machine as measured on a photo: the top of the first row, from row to
+     row, and the size of a key */
   private var scale: CGFloat = 1
-  private static let keyHeight: CGFloat = 72
-  /* A line of text above or below the keys */
-  private static let lineHeight: CGFloat = 18
+  private static let height: CGFloat = 462
+  private static let keyTop: CGFloat = 5
+  private static let rowPitch: CGFloat = 119.75
+  private static let keySize = CGSize(width: 96.336, height: 72)
 
   /* The pressed keys, by their place in the list */
   private var touched: [UITouch: Int] = [:]
@@ -58,7 +62,7 @@ final class KeyboardUIView: UIView {
   private var pressed: [Int32: Int] = [:]
 
   /* Measured on a photo of the machine */
-  private let ground = UIColor(rgb: 0x1f1e24)
+  static let ground = UIColor(rgb: 0x1f1e24)
   private let face = UIColor(rgb: 0xe9e9ec)
   private let faceDown = UIColor(rgb: 0xb0b0b6)
   private let ink = UIColor(rgb: 0x24222a)
@@ -69,7 +73,7 @@ final class KeyboardUIView: UIView {
   override init(frame: CGRect) {
     super.init(frame: frame)
     isOpaque = true
-    backgroundColor = ground
+    backgroundColor = KeyboardUIView.ground
     isMultipleTouchEnabled = true
     contentMode = .redraw
   }
@@ -80,26 +84,27 @@ final class KeyboardUIView: UIView {
     super.layoutSubviews()
     places = []
     guard bounds.width > 0 && bounds.height > 0 else { return }
-    scale = bounds.height / KeyboardView.height
+    scale = bounds.height / KeyboardUIView.height
     let unit = bounds.width / CGFloat(ZX81Key.width)
-    let height = KeyboardUIView.keyHeight * scale
-    let line = KeyboardUIView.lineHeight * scale
-    var y = 5 * scale			// the top of the keys
+    let size = CGSize(width: min(KeyboardUIView.keySize.width * scale, unit),
+                      height: KeyboardUIView.keySize.height * scale)
+    let gap = KeyboardUIView.rowPitch * scale - size.height
     for (row, keys) in ZX81Key.rows.enumerated() {
-      /* The numbers have no text above or below them */
-      if row > 0 { y += line }
-      let below = row == 0 ? 2 * scale : line + 2 * scale
-      let above = row == 0 ? 5 * scale : line + 2 * scale
+      let y = (KeyboardUIView.keyTop +
+               CGFloat(row) * KeyboardUIView.rowPitch) * scale
+      /* The areas of the rows meet half way between the keys, where the texts
+         of the two meet */
+      let top = row == 0 ? 0 : y - gap / 2
+      let bottom = row == ZX81Key.rows.count - 1 ? bounds.height :
+        y + size.height + gap / 2
       for (index, key) in keys.enumerated() {
         let x = (CGFloat(ZX81Key.starts[row]) + CGFloat(index)) * unit
         places.append(Place(
           key: key,
-          area: CGRect(x: x, y: y - above, width: unit,
-                       height: above + height + below),
-          body: CGRect(x: x + 4 * scale, y: y, width: unit - 8 * scale,
-                       height: height)))
+          area: CGRect(x: x, y: top, width: unit, height: bottom - top),
+          body: CGRect(origin: CGPoint(x: x + (unit - size.width) / 2, y: y),
+                       size: size)))
       }
-      y += height + (row == 0 ? 0 : line) + 4 * scale
     }
     setNeedsDisplay()
   }
@@ -117,27 +122,28 @@ final class KeyboardUIView: UIView {
       UIFont.systemFont(ofSize: size * scale)
   }
 
-  private func width(of text: String, _ font: UIFont) -> CGFloat {
-    (text as NSString).size(withAttributes: [.font: font]).width
-  }
 
   /* x: the left edge, the middle or the right edge, as align says; y: the
-     base line; room: made narrower if it is wider than this */
+     base line; space: more of it between the letters, before scaling; room:
+     made narrower if it is wider than this */
   private func write(_ text: String, _ x: CGFloat, _ y: CGFloat,
                      _ font: UIFont, _ color: UIColor,
-                     align: NSTextAlignment = .center,
+                     align: NSTextAlignment = .center, space: CGFloat = 0,
                      room: CGFloat? = nil) {
     guard !text.isEmpty,
           let context = UIGraphicsGetCurrentContext() else { return }
-    let whole = width(of: text, font)
+    let attributes: [NSAttributedString.Key: Any] = [
+      .font: font, .foregroundColor: color, .kern: space * scale]
+    /* It is after the last letter, too */
+    let whole = (text as NSString).size(withAttributes: attributes).width -
+      space * scale
     var part: CGFloat = 1
     if let room = room, whole > room { part = room / whole }
     let left = align == .left ? 0 : align == .right ? 1 : CGFloat(0.5)
     context.saveGState()
     context.translateBy(x: x - whole * part * left, y: y - font.ascender)
     context.scaleBy(x: part, y: 1)
-    (text as NSString).draw(at: .zero, withAttributes: [
-      .font: font, .foregroundColor: color])
+    (text as NSString).draw(at: .zero, withAttributes: attributes)
     context.restoreGState()
   }
 
@@ -182,7 +188,7 @@ final class KeyboardUIView: UIView {
 
   override func draw(_ rect: CGRect) {
     let down = Set(touched.values)
-    let labels = font(.regular, 15.6)
+    let labels = font(.regular, 16.8)
 
     for (index, place) in places.enumerated() {
       let key = place.key, body = place.body
@@ -190,12 +196,12 @@ final class KeyboardUIView: UIView {
       color.setFill()
       UIBezierPath(roundedRect: body, cornerRadius: 7 * scale).fill()
 
-      let left = body.minX + 6 * scale
+      let left = body.minX + 8.5 * scale
       write(key.above, left, body.minY - 4.5 * scale, labels, label,
-            align: .left)
-      write(key.below, left, body.maxY + 14.6 * scale,
+            align: .left, space: 1.1)
+      write(key.below, left, body.maxY + 17.2 * scale,
             key.below == "π" ? piFont(as: labels) : labels, label,
-            align: .left)
+            align: .left, space: 1.1)
 
       let middle = body.midX, top = body.minY
       switch key.code {
@@ -262,11 +268,11 @@ final class KeyboardUIView: UIView {
     case "":
       break
     case "GRAPHICS", "FUNCTION", "RUBOUT":
-      write(text, body.midX, top + 19 * s, font(.medium, 17), red,
-            room: body.width * 0.79)
+      write(text, body.midX, top + 17 * s, font(.medium, 17), red,
+            space: 0.6, room: body.width * 0.8)
     case "⇦", "⇨", "⇧", "⇩":
-      drawArrow(text, in: CGRect(x: right - 39 * s, y: top + 5.5 * s,
-                                 width: 39 * s, height: 20.5 * s))
+      drawArrow(text, in: CGRect(x: right - 46 * s, y: top + 4.5 * s,
+                                 width: 45 * s, height: 23 * s))
     case "*":
       drawStar(x, top + 14 * s)
     case "**":
@@ -298,24 +304,25 @@ final class KeyboardUIView: UIView {
       line([(x - 3.5 * s, top + 28 * s), (x + 3.5 * s, top + 6 * s)], red,
            thin)
     case "\"":
-      drawQuote(x + 5 * s, top)
+      drawQuote(x + 6.5 * s, top)
     case "\"\"":
-      drawQuote(x - 10 * s, top)
-      drawQuote(x + 8 * s, top)
+      drawQuote(x - 12 * s, top)
+      drawQuote(x + 9 * s, top)
     case ":":
       bar(x, top + 9.2 * s, 3.4, 3.4, red)
       bar(x, top + 24.7 * s, 3.4, 3.4, red)
     case ";":
-      bar(x, top + 9.2 * s, 3.4, 3.4, red)
-      write(",", x, top + 26.4 * s, font(.regular, 27), red)
+      bar(x, top + 7.5 * s, 3.4, 3.4, red)
+      write(",", x, top + 22.5 * s, font(.regular, 27), red)
     case ",":
       write(text, x, top + 15 * s, font(.regular, 27), red)
-    case "$", "(", ")", "?", "£":
-      write(text, x, top + 26 * s, font(text == "£" ? .medium : .regular, 27),
-            red)
+    case "£":
+      write(text, x + 3.3 * s, top + 25 * s, font(.medium, 27), red)
+    case "$", "(", ")", "?":
+      write(text, x, top + 25.5 * s, font(.regular, 27), red)
     default:				// a word
-      write(text, right, top + 19 * s, font(.medium, 17), red, align: .right,
-            room: body.width * 0.8)
+      write(text, right + 1.3 * s, top + 17 * s, font(.medium, 17), red,
+            align: .right, space: 0.6, room: body.width * 0.8)
     }
   }
 
@@ -336,8 +343,8 @@ final class KeyboardUIView: UIView {
   private func drawStar(_ x: CGFloat, _ y: CGFloat) {
     for ray in 0..<5 {
       let angle = CGFloat.pi / 2 + CGFloat(ray) * CGFloat.pi * 0.4
-      line([(x, y), (x + 5.6 * scale * cos(angle),
-                     y - 5.6 * scale * sin(angle))], red, 1.9)
+      line([(x, y), (x + 4.5 * scale * cos(angle),
+                     y - 4.5 * scale * sin(angle))], red, 1.8)
     }
   }
 
@@ -362,10 +369,10 @@ final class KeyboardUIView: UIView {
 
   private func drawGraphic(_ quarters: [Int], in body: CGRect) {
     /* On whole points, or a line can be seen between the quarters */
-    let half = (12 * scale).rounded()
+    let half = (13.5 * scale).rounded()
     let box = CGRect(
-      x: (body.minX + body.width * 0.875).rounded() - 2 * half,
-      y: (body.maxY - 9 * scale).rounded() - 2 * half,
+      x: (body.minX + body.width * 0.865).rounded() - 2 * half,
+      y: (body.maxY - 10 * scale).rounded() - 2 * half,
       width: 2 * half, height: 2 * half)
     paper.setFill()
     UIRectFill(box)

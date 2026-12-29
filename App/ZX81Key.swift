@@ -112,9 +112,9 @@ struct ZX81Key {
   ]
 
   /* How many keys to the right each row begins, as on the machine */
-  static let starts: [Double] = [0, 0.5, 0.75, 0.25]
+  static let starts: [Double] = [0, 0.539, 0.769, 0.284]
   /* So many keys are the width of the keyboard */
-  static let width = 10.75
+  static let width = 10.769
 
   /* The characters of a real keyboard that need SHIFT on the ZX81, by the
      key they are on */
