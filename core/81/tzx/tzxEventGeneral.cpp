@@ -97,9 +97,10 @@ bool TTZXFile::EventGeneral(void)
                 if (TZXByte==TZX_BYTE_EMPTY)
                 {
                         DataLen--;
-                        /* zx81-ios: the first byte was left out above,
-                           so there is none left when this is 0 */
-                        TZXByte=DataLen>0 ? data[0]:0;
+                        /* zx81-ios: this is the last byte when DataLen
+                           is 0, usually the 0x80 at the end of the
+                           variables; there is none after it */
+                        TZXByte=DataLen>=0 ? data[0]:0;
                         data++;
                         if (DataLen==-1 || (TZXByte!=0x80 && DataLen==0))
                         {

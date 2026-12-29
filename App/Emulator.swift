@@ -42,6 +42,7 @@ final class Emulator: NSObject, ObservableObject {
   /* The name of the file opened last, for the messages */
   private var opened = ""
   private var link: CADisplayLink?
+  private let sound = Sound()
   private var pixels = [UInt32](
     repeating: 0, count: Int(ZX81_IOS_WIDTH * ZX81_IOS_HEIGHT))
   private var serial: UInt32 = 0
@@ -86,6 +87,7 @@ final class Emulator: NSObject, ObservableObject {
     let run = active && !paused && !waiting
     zx81_ios_set_paused(run ? 0 : 1)
     link?.isPaused = !active
+    if started { sound.run(run) }
     UIApplication.shared.isIdleTimerDisabled = run
   }
 

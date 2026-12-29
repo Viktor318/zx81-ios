@@ -8,6 +8,9 @@
 
 #include "zx81_ios.h"
 
+/* 81/zx81/zx81.c */
+extern uint8_t memory[];
+
 static uint32_t pixels[ ZX81_IOS_WIDTH * ZX81_IOS_HEIGHT ];
 static unsigned int serial;
 static const char *folder;
@@ -111,9 +114,51 @@ expect( const char *what, zx81_ios_event wanted )
   if( event != wanted ) failures++;
 }
 
+/* Writes the program in the memory as a .p file, like SAVE does. The next
+   line is the end of the program: it isn't started when it is loaded. */
+static void
+save( const char *path )
+{
+  unsigned int end = memory[16404] | memory[16405] << 8;
+  FILE *file = fopen( path, "wb" );
+
+  /* The ROM is in FAST mode meanwhile: it only turns the picture on after
+     loading if CDFLAG says that it is off */
+  memory[16443] &= 0x7f;
+  memory[16425] = memory[16396];
+  memory[16426] = memory[16397];
+  fwrite( memory + 16393, 1, end - 16393, file );
+  fclose( file );
+}
+
+/* Plays the sound for a second, as fast as an output would, and returns how
+   often it goes up */
+static int
+listen( void )
+{
+  static int16_t samples[ 882 * 2 ];
+  int second, i, high = 0, count = 0;
+
+  for( second = 0; second < 50; second++ ) {
+    frames( 1 );
+    zx81_ios_read_sound( samples, 882 );
+    for( i = 0; i < 882; i++ ) {
+      int now = samples[ 2 * i ] > 1000;
+      if( now && !high ) count++;
+      high = now;
+    }
+  }
+  return count;
+}
+
 int
 main( int argc, char **argv )
 {
+  /* LD HL,table; each pair to the ports 0xdf and 0x0f; 255 is the end */
+  static const unsigned char note[] = {
+    0x21, 0x92, 0x40, 0x7e, 0xfe, 0xff, 0xc8, 0xd3, 0xdf, 0x23, 0x7e, 0xd3,
+    0x0f, 0x23, 0x18, 0xf3, 0, 200, 1, 0, 7, 0x3e, 8, 15, 255
+  };
   int cursor, digits, i;
   char bad[ 1024 ];
   FILE *file;
@@ -160,6 +205,42 @@ main( int argc, char **argv )
   check( "RUN", black( 0 ) > 0 && black( 23 ) != cursor );
 
   expect( "nothing went wrong", ZX81_IOS_EVENT_NONE );
+
+  /* The last byte is needed too: without it the ROM starts again */
+  snprintf( bad, sizeof( bad ), "%s/saved.p", folder );
+  save( bad );
+  zx81_ios_open( bad );
+  expect( "a program file", ZX81_IOS_EVENT_NONE );
+  frames( 200 );
+  type( "r\n" );
+  frames( 60 );
+  picture( "loaded" );
+  check( "RUN after loading", black( 0 ) > 0 );
+
+  /* A note on the ZON X-81: registers and values for its ports, from a
+     machine code program in a REM line */
+  zx81_ios_reset();
+  frames( 150 );
+  listen();
+  check( "silence", listen() == 0 );
+  type( "1eaaaaaaaaaaaaaaaaaaaaaaaaa\n" );
+  frames( 40 );
+  for( i = 0; i < (int)sizeof( note ); i++ ) {
+    char line[ 32 ];
+    snprintf( line, sizeof( line ), "o%d^.%d\n", 16514 + i, note[i] );
+    type( line );
+  }
+  type( "t^\nl16514\n" );
+  frames( 60 );
+  i = listen();
+  /* 508 Hz, but this computer may be late, which leaves gaps */
+  printf( "a note: %d\n", i );
+  check( "a note", i > 400 && i < 520 );
+  zx81_ios_reset();
+  frames( 50 );
+  listen();
+  check( "silence after the reset", listen() == 0 );
+
   zx81_ios_open( "/nonexistent.p" );
   expect( "a missing file", ZX81_IOS_EVENT_UNREADABLE );
   zx81_ios_open( argv[0] );

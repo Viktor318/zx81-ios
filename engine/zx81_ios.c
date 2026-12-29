@@ -43,6 +43,13 @@
    line of BASIC */
 #define TYPING_FRAMES 50
 
+/* The sound waiting for the output, in frames (left and right): the machine
+   makes 882 of them in each of its own frames. It begins with three of these,
+   so that a late one can't be heard, and what is more than six is too late. */
+#define SOUND_SIZE 8192		/* a power of 2 */
+#define SOUND_BEGIN ( 3 * 882 )
+#define SOUND_MOST ( 6 * 882 )
+
 #define FILE_MOST 0x100000
 /* A .p file is the memory from the system variables (16393) on, with 16K at
    most up to 32767; the variables themselves are 116 bytes */
@@ -54,6 +61,8 @@ extern uint8_t ZXKeyboard[8];
 /* The memory, and the processor (81/z80/z80.h) */
 extern uint8_t memory[];
 extern z80_t z80;
+/* 81/sound/sound.c */
+extern void sound_ay_reset( void );
 /* src/version.c */
 extern const char *eo_githash;
 
@@ -79,6 +88,12 @@ static zx81_ios_event events[ EVENT_COUNT ];
 static size_t event_start, event_length;
 static uint32_t picture[ ZX81_IOS_WIDTH * ZX81_IOS_HEIGHT ];
 static unsigned int picture_serial;
+
+/* The engine thread writes, the audio output reads: neither may wait for the
+   other, so there is no lock. The positions only grow. */
+static int16_t sound[ SOUND_SIZE ][2];
+static _Atomic unsigned int sound_written, sound_read;
+static int sound_runs;		/* only for the output */
 
 static pthread_t thread;
 static int started;
@@ -206,14 +221,21 @@ zx81_ios_copy_frame( uint32_t *pixels, unsigned int *serial )
 static bool
 environment( unsigned command, void *data )
 {
+  struct retro_variable *variable = data;
+
   switch( command ) {
+  case RETRO_ENVIRONMENT_GET_VARIABLE:
+    /* Without an answer the setting has its default. The sound box is there
+       in every machine: it does nothing until a program uses its ports. */
+    if( strcmp( variable->key, "81_sound" ) ) return false;
+    variable->value = "Zon X-81";
+    return true;
   case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
     return *(const enum retro_pixel_format*)data == RETRO_PIXEL_FORMAT_RGB565;
   case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
     *(bool*)data = false;
     return true;
   }
-  /* Without an answer every setting has its default */
   return false;
 }
 
@@ -242,12 +264,45 @@ show_picture( const void *data, unsigned width, unsigned height, size_t pitch )
   pthread_mutex_unlock( &lock );
 }
 
-/* No sound yet */
 static size_t
 play_sound( const int16_t *data, size_t frames )
 {
-  (void)data;
+  unsigned int written = atomic_load( &sound_written );
+  unsigned int waiting = written - atomic_load( &sound_read );
+  size_t i;
+
+  /* Nobody listens */
+  if( waiting + frames > SOUND_SIZE ) return frames;
+
+  for( i = 0; i < frames; i++ )
+    memcpy( sound[ ( written + i ) % SOUND_SIZE ], data + 2 * i,
+            sizeof( sound[0] ) );
+  atomic_store( &sound_written, written + (unsigned int)frames );
   return frames;
+}
+
+void
+zx81_ios_read_sound( int16_t *samples, size_t frames )
+{
+  unsigned int next = atomic_load( &sound_read );
+  unsigned int waiting = atomic_load( &sound_written ) - next;
+  size_t i, count = 0;
+
+  /* The clocks of the machine and of the output are never quite the same */
+  if( waiting > SOUND_MOST ) {
+    next += waiting - SOUND_BEGIN;
+    waiting = SOUND_BEGIN;
+  }
+  if( waiting >= SOUND_BEGIN ) sound_runs = 1;
+  if( sound_runs ) {
+    count = frames < waiting ? frames : waiting;
+    for( i = 0; i < count; i++ )
+      memcpy( samples + 2 * i, sound[ ( next + i ) % SOUND_SIZE ],
+              sizeof( sound[0] ) );
+    if( count < frames ) sound_runs = 0;
+  }
+  memset( samples + 2 * count, 0, ( frames - count ) * sizeof( sound[0] ) );
+  atomic_store( &sound_read, next + (unsigned int)count );
 }
 
 /* The keys are set in the matrix of the machine: the core's own table of PC
@@ -305,6 +360,8 @@ start_machine( const void *data, size_t size )
   }
   retro_init();
   loaded = retro_load_game( &game );
+  /* The sound chip keeps its registers, and with them the last note */
+  sound_ay_reset();
   if( !loaded ) post_event( ZX81_IOS_EVENT_FAILED );
   release_all();
 }
@@ -531,6 +588,17 @@ zx81_ios_start( void )
   int error;
 
   if( started ) return 1;
+
+  /* Nothing may be left of the machine before this one */
+  while( queue_length ) {
+    free( queue[ queue_start ].text );
+    queue_start = ( queue_start + 1 ) % QUEUE_SIZE;
+    queue_length--;
+  }
+  event_length = 0;
+  picture_serial = 0;
+  atomic_store( &sound_read, atomic_load( &sound_written ) );
+  sound_runs = 0;
 
   /* The default stack of a secondary thread is only 512 KB on iOS */
   pthread_attr_init( &attributes );

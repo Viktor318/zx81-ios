@@ -32,7 +32,8 @@ extern "C" {
 #define ZX81_IOS_WIDTH 320
 #define ZX81_IOS_HEIGHT 240
 
-/* Starts a ZX81 with 16K. Can be started once. */
+/* Starts a ZX81 with 16K; returns 1 if it runs already. Can be started again
+   after zx81_ios_stop(). */
 int zx81_ios_start( void );
 /* Stops the engine and waits for its thread */
 void zx81_ios_stop( void );
@@ -60,6 +61,13 @@ int zx81_ios_wait( int milliseconds );
 /* Copies the picture (0xffRRGGBB pixels, ZX81_IOS_WIDTH * ZX81_IOS_HEIGHT
    of them) if it isn't the one of *serial; returns whether it did */
 int zx81_ios_copy_frame( uint32_t *pixels, unsigned int *serial );
+
+/* The sound: 16 bit, left and right. A ZX81 has none of its own; this is the
+   ZON X-81 sound box. Copies the next frames; never waits, and what isn't
+   there yet is silent. Only one thread may call it at a time, and it can be
+   one that has to be on time, like that of the audio output. */
+#define ZX81_IOS_SOUND_RATE 44100
+void zx81_ios_read_sound( int16_t *samples, size_t frames );
 
 typedef enum zx81_ios_event {
   ZX81_IOS_EVENT_NONE,

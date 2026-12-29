@@ -4,7 +4,7 @@
 [81-libretro](https://github.com/libretro/81-libretro) magja emulálja, ami
 az EightyOne Windows nélküli változata. Próbaváltozat.
 
-## Mit tud (0.1)
+## Mit tud (0.2)
 
 - A ZX81 képe és billentyűzete, a valódi gép fényképe alapján rajzolva;
   álló és fekvő mód, teljes képernyő.
@@ -12,8 +12,9 @@ az EightyOne Windows nélküli változata. Próbaváltozat.
 - Valódi billentyűzet is használható: a nyilak, a Backspace (RUBOUT), a Tab
   (FUNCTION) és az Esc (EDIT) is működik.
 - Szünet, újraindítás.
+- A ZON X-81 hangkártya hangja (a ZX81 maga néma).
 
-Még nincs benne: hang, joystick, áttetsző billentyűzet, beállítások,
+Még nincs benne: joystick, áttetsző billentyűzet, beállítások,
 folytatás ott, ahol abbahagytad.
 
 ## Felépítés
