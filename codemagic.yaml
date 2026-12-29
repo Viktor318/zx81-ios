@@ -1,0 +1,32 @@
+# The application for the iPad, built on Codemagic. Start it there by hand:
+# there is no trigger, so a push alone uses no minutes.
+workflows:
+  zx81-ipad:
+    name: ZX81 iPad
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      # That of the iPad edition of Fuse
+      xcode: "16.4"
+      vars:
+        HOMEBREW_NO_AUTO_UPDATE: "1"
+        HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    scripts:
+      - name: Tools
+        script: brew list xcodegen > /dev/null 2>&1 || brew install xcodegen
+      - name: Core
+        script: ./build-core.sh iphoneos
+      - name: Application (not signed)
+        script: |
+          set -e
+          xcodegen generate
+          xcodebuild -project ZX81.xcodeproj -scheme ZX81 -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO -quiet build
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/ZX81.app build/ipa/Payload/
+          ( cd build/ipa && zip -qr ../ZX81-iPad.ipa Payload )
+          ls -l build/ZX81-iPad.ipa
+    artifacts:
+      - build/ZX81-iPad.ipa
