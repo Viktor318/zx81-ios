@@ -30,8 +30,10 @@ folytatás ott, ahol abbahagytad.
 
 ## Fordítás
 
-Codemagicen a *ZX81 iPad* munkafolyamat, kézzel indítva; az eredmény az
-aláíratlan `ZX81-iPad.ipa`.
+Codemagicen, kézzel indítva:
+
+- *ZX81 TestFlight*: aláírja és feltölti a TestFlightra (Xcode 26.6).
+- *ZX81 iPad*: aláíratlan `ZX81-iPad.ipa`, például Sideloadlyhez (Xcode 16.4).
 
 Macen, Xcode-dal:
 

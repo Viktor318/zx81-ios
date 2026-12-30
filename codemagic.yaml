@@ -1,6 +1,51 @@
 # The application for the iPad, built on Codemagic. Start it there by hand:
 # there is no trigger, so a push alone uses no minutes.
 workflows:
+  # Signed, and uploaded for TestFlight. Codemagic needs for it: the API key
+  # of App Store Connect with the name "Codemagic", a distribution certificate
+  # and the App Store profile of hu.viktor318.zx81.
+  zx81-testflight:
+    name: ZX81 TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    integrations:
+      app_store_connect: Codemagic
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: hu.viktor318.zx81
+      # App Store Connect takes nothing older than 26; see
+      # UIDesignRequiresCompatibility in project.yml before going to 27
+      xcode: "26.6"
+      vars:
+        HOMEBREW_NO_AUTO_UPDATE: "1"
+        HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    scripts:
+      - name: Tools
+        script: brew list xcodegen > /dev/null 2>&1 || brew install xcodegen
+      - name: Core
+        script: ./build-core.sh iphoneos
+      - name: Project, with a build number of its own for each upload
+        script: |
+          set -e
+          sed -i '' "s/CURRENT_PROJECT_VERSION: .*/CURRENT_PROJECT_VERSION: \"$PROJECT_BUILD_NUMBER\"/" project.yml
+          grep CURRENT_PROJECT_VERSION: project.yml
+          xcodegen generate
+      - name: Signing
+        script: |
+          xcode-project use-profiles \
+            --custom-export-options='{"testFlightInternalTestingOnly": true}'
+      - name: Application
+        script: xcode-project build-ipa --project ZX81.xcodeproj --scheme ZX81
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      # Only for the internal testers, without a review by Apple
+      app_store_connect:
+        auth: integration
+
+  # Not signed, for Sideloadly
   zx81-ipad:
     name: ZX81 iPad
     instance_type: mac_mini_m2
